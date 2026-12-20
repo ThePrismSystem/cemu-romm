@@ -2,15 +2,20 @@ package info.cemu.cemu.games.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import info.cemu.cemu.common.romm.RomMLibrary
+import info.cemu.cemu.common.romm.isInRomM
 import info.cemu.cemu.nativeinterface.NativeGameTitles
 import info.cemu.cemu.nativeinterface.NativeGameTitles.Game
 import info.cemu.cemu.nativeinterface.NativeSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 class GamesListViewModel : ViewModel() {
@@ -23,7 +28,11 @@ class GamesListViewModel : ViewModel() {
     }
 
     private val _games = MutableStateFlow<Set<Game>>(emptySet())
-    val games: StateFlow<List<Game>> = combine(_filterText, _games) { filter, games ->
+    private val gamesWithRomM = combine(
+        _games,
+        RomMLibrary.changes.onStart { emit(Unit) },
+    ) { games, _ -> games + RomMLibrary.games(games) }.flowOn(Dispatchers.IO)
+    val games: StateFlow<List<Game>> = combine(_filterText, gamesWithRomM) { filter, games ->
         if (filter.isBlank()) {
             games
         } else {
@@ -39,6 +48,8 @@ class GamesListViewModel : ViewModel() {
 
     init {
         NativeGameTitles.setGameTitleLoadedCallback(NativeGameTitles.GameTitleLoadedCallback { game: Game ->
+            // Cemu lists a streamed game while it runs
+            if (game.isInRomM) return@GameTitleLoadedCallback
             if (_games.value.any { it.titleId == game.titleId || it.path == game.path })
                 return@GameTitleLoadedCallback
 
@@ -52,6 +63,11 @@ class GamesListViewModel : ViewModel() {
     }
 
     fun setGameTitleFavorite(game: Game, isFavorite: Boolean) {
+        if (game.isInRomM) {
+            NativeGameTitles.setGameTitleFavorite(game.titleId, isFavorite)
+            RomMLibrary.onLibraryChanged()
+            return
+        }
         if (!_games.value.contains(game)) {
             return
         }
@@ -78,5 +94,6 @@ class GamesListViewModel : ViewModel() {
     fun refreshGames() {
         _games.value = emptySet()
         NativeGameTitles.reloadGameTitles()
+        RomMLibrary.refresh()
     }
 }

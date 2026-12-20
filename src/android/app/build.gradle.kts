@@ -32,9 +32,12 @@ fun getGitHash(): String? = "git log --format=%h -1".runCommand()?.trim()
 val versionMajor: Int? = System.getenv("EMULATOR_VERSION_MAJOR")?.toIntOrNull()
 val versionMinor: Int? = System.getenv("EMULATOR_VERSION_MINOR")?.toIntOrNull()
 
+// The number of this fork's release of a Cemu version, from -Promm.release.
+val rommRelease = providers.gradleProperty("romm.release").map { it.toInt() }.getOrElse(0)
+
 fun getVersionName(): String {
     if (versionMajor != null && versionMinor != null)
-        return "$versionMajor.$versionMinor"
+        return "$versionMajor.$versionMinor" + if (rommRelease > 0) "-romm.$rommRelease" else ""
     return getGitHash() ?: "1.0"
 }
 
@@ -45,11 +48,11 @@ android {
     compileSdk = 36
     ndkVersion = "29.0.14206865"
     defaultConfig {
-        applicationId = "info.cemu.cemu"
+        applicationId = "io.github.theprismsystem.cemuromm" // RomM: installs beside Cemu
         minSdk = 30
         targetSdk = 35
         versionName = getVersionName()
-        versionCode = 1
+        versionCode = ((versionMajor ?: 0) * 1000 + (versionMinor ?: 0)) * 100 + maxOf(rommRelease, 1)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -61,6 +64,7 @@ android {
         assets {
             directories.add(cemuDataFilesFolder)
         }
+        jniLibs.directories.add("../romm/sdk/lib") // RomM: libromm.so from build-libromm.sh
     }
 
     packaging {
@@ -131,8 +135,8 @@ android {
                         )
                     )
                 }
-                // abiFilters("arm64-v8a", "x86_64")
-                abiFilters("arm64-v8a")
+                // The Android emulator needs -Promm.abi=x86_64
+                abiFilters(providers.gradleProperty("romm.abi").getOrElse("arm64-v8a"))
             }
         }
     }
@@ -198,6 +202,7 @@ gettext {
 }
 
 dependencies {
+    implementation(project(":romm-kit"))
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.gettext)

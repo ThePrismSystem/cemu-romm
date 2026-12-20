@@ -1,0 +1,7 @@
+<resources>
+    <!-- RomM's settings, with the same colors as the rest of the app -->
+    <style name="Theme.Cemu.RomM" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+    </style>
+</resources>

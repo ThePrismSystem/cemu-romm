@@ -7,6 +7,8 @@ package info.cemu.cemu.games.list
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
+import androidx.activity.compose.LocalActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -60,6 +62,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import info.cemu.cemu.R
+import info.cemu.cemu.common.romm.RomMLibrary
+import info.cemu.cemu.common.romm.isTitleKnown
 import info.cemu.cemu.common.ui.components.FilledSearchToolbar
 import info.cemu.cemu.common.ui.extensions.showMessage
 import info.cemu.cemu.common.ui.localization.tr
@@ -361,11 +365,13 @@ private fun GameContextMenu(
             NativeGameTitles.titleHasShaderCacheFiles(game.titleId)
         }
         GameContextMenuItem(
+            enabled = game.isTitleKnown,
             onClick = { onIsFavoriteChanged(!game.isFavorite) },
             text = tr("Favorite"),
             trailingIcon = { Checkbox(checked = game.isFavorite, onCheckedChange = null) },
         )
         GameContextMenuItem(
+            enabled = game.isTitleKnown,
             onClick = onEditGameProfile,
             text = tr("Edit game profile"),
         )
@@ -382,6 +388,13 @@ private fun GameContextMenu(
             onClick = onCreateShortcut,
             text = tr("Create shortcut"),
         )
+        val activity = LocalActivity.current as? AppCompatActivity
+        if (RomMLibrary.canPickSaves(game)) {
+            GameContextMenuItem(
+                onClick = { RomMLibrary.pickSaves(game) { activity?.supportFragmentManager } },
+                text = tr("RomM saves"),
+            )
+        }
     }
 }
 

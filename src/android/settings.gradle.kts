@@ -21,4 +21,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Cemu"
 include(":app")
+
+// RomM: the part of the RomM integration that emulator apps share.
+include(":romm-kit")
+project(":romm-kit").projectDir = file("../../dependencies/RomM-On-Demand/android/kit")
  

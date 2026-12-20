@@ -14,6 +14,7 @@ import info.cemu.cemu.common.either.Success
 import info.cemu.cemu.common.either.attemptWithContext
 import info.cemu.cemu.common.either.bind
 import info.cemu.cemu.common.either.mapError
+import info.cemu.cemu.common.romm.RomMGame
 import info.cemu.cemu.common.settings.AppSettings
 import info.cemu.cemu.common.settings.AppSettingsStore
 import info.cemu.cemu.common.settings.InputOverlayRect
@@ -63,6 +64,8 @@ sealed interface NativeError {
     object GameFilesNotFoundError : NativeError
     object NoDiscKeysError : NativeError
     object NoTitleTikError : NativeError
+    object RomMUnreachableError : NativeError
+    object NotInRomMError : NativeError
     data class UnknownTilePrepareError(val launchPath: String) : NativeError
     data class SystemInitializationError(val message: String) : NativeError
 
@@ -202,8 +205,20 @@ class EmulationViewModel(
         NativeEmulation.initializeSurface(isMainCanvas = true)
     }.mapError { NativeError.RendererInitializationError(it) }
 
+    private var gamePath = launchPath
+
+    private suspend fun prepareRomM(): Either<Unit, NativeError> = when (val start = RomMGame.prepare(launchPath)) {
+        is RomMGame.Start.Ready -> {
+            gamePath = start.path
+            Success(Unit)
+        }
+
+        RomMGame.Start.Unreachable -> Error(NativeError.RomMUnreachableError)
+        RomMGame.Start.NotInRomM -> Error(NativeError.NotInRomMError)
+    }
+
     private suspend fun prepareTitle(): Either<Unit, NativeError> =
-        attemptWithContext(Dispatchers.IO) { NativeEmulation.prepareTitle(launchPath) }
+        attemptWithContext(Dispatchers.IO) { NativeEmulation.prepareTitle(gamePath) }
             .fold(
                 onSuccess = { result ->
                     when (result) {
@@ -230,7 +245,8 @@ class EmulationViewModel(
         }
 
         emulationInitializationJob = viewModelScope.launch {
-            prepareTitle()
+            prepareRomM()
+                .bind { prepareTitle() }
                 .bind { initializeSystems() }
                 .bind { initializeRenderer() }
                 .bind { launchTitle() }

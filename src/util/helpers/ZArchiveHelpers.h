@@ -4,7 +4,6 @@
 
 #if BOOST_PLAT_ANDROID
 #include "Common/android/FilesystemAndroid.h"
-#include "Common/android/FdStream.h"
 #endif // BOOST_PLAT_ANDROID
 
 namespace ZArchiveHelpers
@@ -14,12 +13,12 @@ namespace ZArchiveHelpers
 #if BOOST_PLAT_ANDROID
 		if (FilesystemAndroid::IsContentUri(path))
 		{
-			int fd = FilesystemAndroid::OpenContentUri(path);
+			auto stream = FilesystemAndroid::OpenStream(path);
 
-			if (fd == -1)
+			if (!stream)
 				return nullptr;
 
-			return ZArchiveReader::OpenFromStream(std::make_unique<FdStream>(fd));
+			return ZArchiveReader::OpenFromStream(std::move(stream));
 		}
 #endif // BOOST_PLAT_ANDROID
 

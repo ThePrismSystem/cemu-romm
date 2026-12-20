@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FdStream.h"
+#include <istream>
 
 class FileStreamSAF
 {
@@ -33,6 +33,6 @@ class FileStreamSAF
 
   private:
 	FileStreamSAF(const fs::path& uri);
-	FdStream m_stream;
+	std::unique_ptr<std::istream> m_stream;
 	bool m_isValid = false;
 };

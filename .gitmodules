@@ -29,3 +29,6 @@
 	path = dependencies/libadrenotools
 	url = https://github.com/bylaws/libadrenotools
 	shallow = true
+[submodule "dependencies/RomM-On-Demand"]
+	path = dependencies/RomM-On-Demand
+	url = https://github.com/ThePrismSystem/RomM-On-Demand.git

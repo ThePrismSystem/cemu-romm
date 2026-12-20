@@ -1,11 +1,18 @@
 #include "Cafe/HW/Latte/Core/LattePerformanceMonitor.h"
 #include "Cafe/HW/Latte/Core/LatteOverlay.h"
 #include "WindowSystem.h"
+#if BOOST_PLAT_ANDROID
+#include "Common/android/RomMFiles.h"
+#endif // BOOST_PLAT_ANDROID
 
 performanceMonitor_t performanceMonitor{};
 
 void LattePerformanceMonitor_frameEnd()
 {
+#if BOOST_PLAT_ANDROID
+	RomMFiles::FrameShown();
+#endif // BOOST_PLAT_ANDROID
+
 	// per-frame stats
 	performanceMonitor.gpuTime_shaderCreate.frameFinished();
 	performanceMonitor.gpuTime_frameTime.frameFinished();

@@ -18,6 +18,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/romm_network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Cemu">
@@ -53,6 +54,14 @@
                 <data android:pathPattern=".*\\.iso" />
                 <data android:pathPattern=".*\\.elf" />
                 <data android:pathPattern=".*\\.rpx" />
+            </intent-filter>
+            <!-- RomM: romm://<file ID>/<file name>, for launchers -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="romm" />
             </intent-filter>
         </activity>
 

@@ -68,11 +68,13 @@ import info.cemu.cemu.emulation.inputoverlay.InputOverlaySurfaceView.InputMode.D
 import info.cemu.cemu.emulation.inputoverlay.InputOverlaySurfaceView.InputMode.EDIT_POSITION
 import info.cemu.cemu.emulation.inputoverlay.InputOverlaySurfaceView.InputMode.EDIT_SIZE
 import info.cemu.cemu.nativeinterface.NativeEmulation
+import io.github.theprismsystem.romm.RomMPaths
 import kotlinx.coroutines.launch
 
 @Composable
 fun EmulationScreen(
     gamePath: String,
+    isQuitting: Boolean,
     setMotionSensorEnabled: (Boolean) -> Unit,
     setInputListeningEnabled: (Boolean) -> Unit,
     onQuit: () -> Unit,
@@ -224,8 +226,14 @@ fun EmulationScreen(
         EmulationErrorDialog(it, onQuit)
     }
 
-    if (!isEmulationInitialized) {
-        EmulationLoadingDialog()
+    if (isQuitting) {
+        EmulationProgressDialog(tr("Saving to RomM"))
+    } else if (!isEmulationInitialized) {
+        EmulationProgressDialog(
+            title = tr("Initializing emulation"),
+            // a game in RomM can take long to load, or the server may be gone
+            onQuit = onQuit.takeIf { RomMPaths.isRomMPath(gamePath) },
+        )
     }
 
     if (showQuitConfirmationDialog) {
@@ -507,11 +515,11 @@ private fun EmulationQuitConfirmationDialog(onQuit: () -> Unit, onDismiss: () ->
 }
 
 @Composable
-private fun EmulationLoadingDialog() {
+private fun EmulationProgressDialog(title: String, onQuit: (() -> Unit)? = null) {
     AlertDialog(
-        title = { Text(tr("Initializing emulation")) },
+        title = { Text(title) },
         text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
-        confirmButton = {},
+        confirmButton = { if (onQuit != null) TextButton(onClick = onQuit) { Text(tr("Quit")) } },
         onDismissRequest = {},
     )
 }
@@ -530,6 +538,8 @@ private fun EmulationErrorDialog(error: NativeError, onQuit: () -> Unit) {
             NativeError.GameFilesNotFoundError -> tr("Unable to launch game because the base files were not found.")
             NativeError.NoDiscKeysError -> tr("Could not decrypt title. Make sure that keys.txt contains the correct disc key for this title.")
             NativeError.NoTitleTikError -> tr("Could not decrypt title because title.tik is missing.")
+            NativeError.RomMUnreachableError -> tr("RomM is unreachable. This game can't stream right now.")
+            NativeError.NotInRomMError -> tr("This game isn't in your RomM library.")
             is NativeError.UnknownTilePrepareError ->
                 tr("Unable to launch game\nPath: {0}", error.launchPath)
 
