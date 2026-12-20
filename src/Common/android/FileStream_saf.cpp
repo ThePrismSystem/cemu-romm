@@ -17,16 +17,16 @@ void FileStreamSAF::SetPosition(uint64 pos)
 {
 	if (!m_isValid)
 		return;
-	m_stream.seekg((std::streampos)pos);
+	m_stream->seekg((std::streampos)pos);
 }
 
 uint64 FileStreamSAF::GetSize()
 {
 	cemu_assert(m_isValid);
-	auto currentPos = m_stream.tellg();
-	m_stream.seekg(0, std::ios::end);
-	auto fileSize = m_stream.tellg();
-	m_stream.seekg(currentPos, std::ios::beg);
+	auto currentPos = m_stream->tellg();
+	m_stream->seekg(0, std::ios::end);
+	auto fileSize = m_stream->tellg();
+	m_stream->seekg(currentPos, std::ios::beg);
 	uint64 fs = (uint64)fileSize;
 	return fs;
 }
@@ -48,8 +48,8 @@ void FileStreamSAF::extract(std::vector<uint8>& data)
 
 uint32 FileStreamSAF::readData(void* data, uint32 length)
 {
-	m_stream.read((char*)data, length);
-	size_t bytesRead = m_stream.gcount();
+	m_stream->read((char*)data, length);
+	size_t bytesRead = m_stream->gcount();
 	return (uint32)bytesRead;
 }
 
@@ -125,7 +125,7 @@ void FileStreamSAF::Flush()
 	throw std::runtime_error("write operation not supported");
 }
 
-FileStreamSAF::FileStreamSAF(const fs::path& uri) : m_stream(FilesystemAndroid::OpenContentUri(uri))
+FileStreamSAF::FileStreamSAF(const fs::path& uri) : m_stream(FilesystemAndroid::OpenStream(uri))
 {
-	m_isValid = m_stream.IsValid();
+	m_isValid = m_stream != nullptr && m_stream->good();
 }

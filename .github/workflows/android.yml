@@ -1,0 +1,127 @@
+# Builds Cemu RomM (arm64) for pull requests, android-port and release tags, and attaches the APK to
+# the run. A tag named after the version of Cemu's Android port it's based on, then -romm. and a
+# number (such as 0.5-romm.1), also publishes the APK as a GitHub release.
+#
+# Cemu's own workflows stay as they are, so that its releases merge cleanly; they are turned off in
+# this repository's Actions settings.
+name: Android
+
+on:
+  push:
+    branches: [android-port]
+    tags: ["*-romm.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NDK_VERSION: 29.0.14206865
+  CMAKE_VERSION: 3.31.6
+  VCPKG_ROOT: ${{ github.workspace }}/dependencies/vcpkg
+  VCPKG_DISABLE_METRICS: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0 # vcpkg looks up package versions in its history
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install the Android NDK, CMake, Ninja and gettext
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build gettext
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          dependencies/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/romm-kit/vcpkg
+            ~/.cache/vcpkg/archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'dependencies/vcpkg_overlay_ports*/**', 'dependencies/RomM-On-Demand/packaging/common/vcpkg-revision.txt', 'dependencies/RomM-On-Demand/android/build-libromm.sh') }}
+
+      - name: Build RomM-On-Demand
+        env:
+          VCPKG_ROOT: "" # it has its own
+        run: dependencies/RomM-On-Demand/android/build-libromm.sh arm64-v8a src/android/romm/sdk
+
+      - name: Get the translations
+        run: |
+          for catalog in bin/resources/*/cemu.mo; do
+            language="$(basename "$(dirname "$catalog")")"
+            folder="src/android/app/src/main/assets/translations/$language"
+            mkdir -p "$folder"
+            msgunfmt "$catalog" -o "$folder/cemu.po"
+          done
+
+      - name: Set up signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "Release tags need the signing secrets" >&2
+            exit 1
+          fi # without a key the APK gets this run's debug key, and doesn't install over another run's
+
+      - name: Run the tests
+        working-directory: src/android
+        run: |
+          c++ -std=c++20 -I .. tests/RomMFilesTest.cpp ../Common/android/RomMFiles.cpp -o "$RUNNER_TEMP/romm-files-test"
+          "$RUNNER_TEMP/romm-files-test"
+          ./gradlew --no-daemon :romm-kit:testDebugUnitTest :app:testDebugUnitTest
+
+      - name: Build the APK
+        working-directory: src/android
+        env:
+          ANDROID_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          version="$(git rev-parse --short HEAD)"
+          release=0
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="$GITHUB_REF_NAME"
+            release="${version##*-romm.}"
+            cemu="${version%-romm.*}"
+            export EMULATOR_VERSION_MAJOR="${cemu%%.*}" EMULATOR_VERSION_MINOR="${cemu#*.}"
+          fi
+          ./gradlew --no-daemon -Promm.release="$release" :app:assembleRelease
+          rm -f "$RUNNER_TEMP/release.jks"
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/CemuRomM-$version.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cemu-romm-apk
+          path: CemuRomM-*.apk
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" CemuRomM-*.apk --repo "$GITHUB_REPOSITORY"
+          --title "Cemu RomM $GITHUB_REF_NAME" --generate-notes
+          --notes "Cemu Android ${GITHUB_REF_NAME%-romm*} with RomM streaming and save sync (arm64).
+          It installs next to Cemu."

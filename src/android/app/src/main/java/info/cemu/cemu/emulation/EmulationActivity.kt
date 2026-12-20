@@ -7,6 +7,9 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -15,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import info.cemu.cemu.BuildConfig
 import info.cemu.cemu.common.android.inputevent.isFromPhysicalController
+import info.cemu.cemu.common.romm.RomMGame
 import info.cemu.cemu.common.settings.AppSettingsStore
 import info.cemu.cemu.common.ui.components.ActivityContent
 import info.cemu.cemu.common.ui.localization.TranslatableContent
@@ -25,6 +29,7 @@ import info.cemu.cemu.emulation.input.DeviceMotionHandler
 import info.cemu.cemu.emulation.input.HotkeyManager
 import info.cemu.cemu.emulation.input.InputHandler
 import info.cemu.cemu.emulation.input.NativeInputDeviceListener
+import io.github.theprismsystem.romm.ui.RomMGameOverlay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -69,6 +74,7 @@ private class InputDelegateManager(context: Context) {
 class EmulationActivity : AppCompatActivity() {
     private lateinit var inputManager: InputDelegateManager
     private var processInputEvents = true
+    private var isQuitting by mutableStateOf(false)
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (processInputEvents && InputHandler.onMotionEvent(event)) {
@@ -130,6 +136,7 @@ class EmulationActivity : AppCompatActivity() {
                 ActivityContent {
                     EmulationScreen(
                         gamePath = gamePath,
+                        isQuitting = isQuitting,
                         setMotionSensorEnabled = inputManager::setDeviceMotionEnabled,
                         onQuit = ::onQuit,
                         setInputListeningEnabled = { processInputEvents = it },
@@ -137,6 +144,8 @@ class EmulationActivity : AppCompatActivity() {
                 }
             }
         }
+
+        RomMGameOverlay.addTo(this)
     }
 
     override fun onPause() {
@@ -170,8 +179,13 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     private fun onQuit() {
-        finish()
-        exitProcess(0)
+        if (isQuitting) return
+        isQuitting = true
+        lifecycleScope.launch {
+            RomMGame.finish()
+            finish()
+            exitProcess(0)
+        }
     }
 
     companion object {

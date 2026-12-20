@@ -10,4 +10,7 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <!-- RomM: its sign-in only works on this device, and its cache can take several gigabytes. -->
+    <exclude domain="sharedpref" path="romm.xml" />
+    <exclude domain="external" path="RomM" />
 </full-backup-content>

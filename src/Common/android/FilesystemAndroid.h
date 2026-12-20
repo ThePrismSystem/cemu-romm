@@ -16,6 +16,9 @@ namespace FilesystemAndroid
 
 	int OpenContentUri(const fs::path& uri);
 
+	// Reads a content:// file, or a game in RomM (see RomMFiles.h). Null if it can't be opened.
+	std::unique_ptr<std::istream> OpenStream(const fs::path& uri);
+
 	std::vector<fs::path> ListFiles(const fs::path& uri);
 
 	bool IsDirectory(const fs::path& uri);

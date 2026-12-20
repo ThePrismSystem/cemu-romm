@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <application tools:ignore="MissingApplicationIcon">
-        <activity
-            android:name=".emulation.EmulationActivity"
-            android:process=":EmulationProcess"
-            tools:node="merge" />
-    </application>
+    <!-- RomM: games run in the process of the list, which has the connection to RomM and its cache. -->
+    <application tools:ignore="MissingApplicationIcon" />
 </manifest>
