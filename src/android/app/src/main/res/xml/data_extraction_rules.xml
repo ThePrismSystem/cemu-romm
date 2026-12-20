@@ -9,7 +9,14 @@
         <include .../>
         <exclude .../>
         -->
+        <!-- RomM: its sign-in only works on this device, and its cache can take several gigabytes. -->
+        <exclude domain="sharedpref" path="romm.xml" />
+        <exclude domain="external" path="RomM" />
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="romm.xml" />
+        <exclude domain="external" path="RomM" />
+    </device-transfer>
     <!--
     <device-transfer>
         <include .../>
